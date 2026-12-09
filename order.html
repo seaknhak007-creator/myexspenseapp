@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Romantic Cafe - ម៉ឺនុយកុម្ម៉ង់</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Khmer OS Battambang', sans-serif; }
+        body { margin: 0; background: #F9F6F2; color: #2C2C2C; padding-bottom: 90px; }
+        header {
+            background: linear-gradient(135deg, #3E2723, #5D4037);
+            color: #FFF; padding: 14px 16px; text-align: center;
+            border-bottom: 4px solid #D32F2F; position: sticky; top: 0; z-index: 100;
+        }
+        header h1 { margin: 0; font-size: 20px; color: #FFD54F; }
+        .table-badge {
+            display: inline-block; background: #D32F2F; color: #FFF;
+            padding: 4px 14px; border-radius: 20px; font-weight: bold; font-size: 14px; margin-top: 6px;
+        }
+        .container { max-width: 720px; margin: 0 auto; padding: 12px; }
+        .cat-title {
+            font-size: 16px; font-weight: bold; color: #3E2723;
+            border-bottom: 2px solid #D7CCC8; padding-bottom: 4px; margin: 16px 0 10px 0;
+        }
+        .menu-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .menu-card {
+            background: #FFF; border: 1.5px solid #E5E7EB; border-radius: 12px;
+            padding: 10px; text-align: center; cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05); display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .menu-card:active { transform: scale(0.98); border-color: #D32F2F; }
+        .menu-img { width: 100%; height: 95px; object-fit: cover; border-radius: 8px; margin-bottom: 6px; }
+        .menu-emoji { height: 70px; display: flex; align-items: center; justify-content: center; font-size: 36px; background: #FFF8F2; border-radius: 8px; margin-bottom: 6px; }
+        .item-name { font-weight: bold; font-size: 13.5px; color: #3E2723; line-height: 1.35; }
+        .item-price { color: #D32F2F; font-weight: bold; font-size: 15px; margin-top: 4px; }
+        .bottom-cart-bar {
+            position: fixed; bottom: 0; left: 0; right: 0; background: #3E2723; color: #FFF;
+            padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 -4px 12px rgba(0,0,0,0.18); z-index: 200;
+        }
+        .btn-view-cart {
+            background: #2E7D32; color: #FFF; border: none; padding: 10px 18px;
+            border-radius: 8px; font-weight: bold; font-size: 15px; cursor: pointer;
+        }
+        .modal {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+            justify-content: center; align-items: center; z-index: 500; padding: 14px;
+        }
+        .modal-box {
+            background: #FFF; width: 100%; max-width: 420px; border-radius: 14px;
+            padding: 18px; max-height: 88vh; overflow-y: auto;
+        }
+        .sugar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 12px 0; }
+        .opt-btn {
+            padding: 8px 4px; border: 1.5px solid #DDD; background: #FFF;
+            border-radius: 7px; font-weight: bold; font-size: 12.5px; cursor: pointer;
+        }
+        .opt-btn.selected { border-color: #D32F2F; background: #FFEBEE; color: #D32F2F; }
+        .roast-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 12px 0; }
+        .note-inp { width: 100%; padding: 9px; border: 1px solid #CCC; border-radius: 8px; margin-bottom: 12px; }
+        .cart-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #DDD; padding: 8px 0; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1 id="shop-title">☕️ Romantic Cafe</h1>
+    <div class="table-badge" id="table-display">កំពុងផ្ទុកព័ត៌មានតុ...</div>
+</header>
+
+<div class="container" id="menu-container"></div>
+
+<div class="bottom-cart-bar">
+    <div>
+        <div style="font-size:12px; opacity:0.9;">កន្ត្រកកុម្ម៉ង់ (<span id="cart-count">0</span> មុខ)</div>
+        <div style="font-size:18px; font-weight:bold; color:#FFD54F;"><span id="cart-total-khr">0</span> ៛</div>
+    </div>
+    <button class="btn-view-cart" onclick="openCartModal()">🛒 មើល & ផ្ញើកុម្ម៉ង់</button>
+</div>
+
+<!-- Modal ជ្រើសរើសស្ករ -->
+<div class="modal" id="option-modal">
+    <div class="modal-box">
+        <h3 id="opt-item-name" style="margin-top:0; color:#3E2723;"></h3>
+        <div id="roast-section" style="display:none;">
+            <label><strong>☕️ កម្រិតឆុងកាហ្វេ៖</strong></label>
+            <div class="roast-grid">
+                <button type="button" class="opt-btn" onclick="pickRoast(this, 'ឆុងស្រាល')">ឆុងស្រាល</button>
+                <button type="button" class="opt-btn selected" onclick="pickRoast(this, 'ឆុងល្មម')">ឆុងល្មម</button>
+                <button type="button" class="opt-btn" onclick="pickRoast(this, 'ឆុងចាស់')">ឆុងចាស់</button>
+            </div>
+        </div>
+        <div id="sugar-section">
+            <label><strong>🍯 កម្រិតស្ករ៖</strong></label>
+            <div class="sugar-grid" id="sugar-buttons">
+                <button type="button" class="opt-btn" onclick="pickSugar(this, '0%')">0%</button>
+                <button type="button" class="opt-btn" onclick="pickSugar(this, '20%')">20%</button>
+                <button type="button" class="opt-btn" onclick="pickSugar(this, '50%')">50%</button>
+                <button type="button" class="opt-btn" onclick="pickSugar(this, '70%')">70%</button>
+                <button type="button" class="opt-btn selected" onclick="pickSugar(this, '100%')">100%</button>
+            </div>
+        </div>
+        <input type="text" id="item-note" class="note-inp" placeholder="កំណត់ចំណាំ (ឧ. ទឹកកកតិច)...">
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button type="button" style="padding:9px 14px; border:none; border-radius:7px;" onclick="closeModal('option-modal')">បោះបង់</button>
+            <button type="button" style="padding:9px 16px; border:none; border-radius:7px; background:#2E7D32; color:#FFF; font-weight:bold;" onclick="addToCart()">✔️ បញ្ចូលកន្ត្រក</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal ផ្ញើការកុម្ម៉ង់ -->
+<div class="modal" id="cart-modal">
+    <div class="modal-box">
+        <h3 style="margin-top:0;">🛒 បញ្ជីកុម្ម៉ង់របស់អ្នក</h3>
+        <div id="cart-list"></div>
+        <input type="text" id="order-note" class="note-inp" style="margin-top:10px;" placeholder="ចំណាំរួមសម្រាប់ហាង (បើមាន)...">
+        <div style="font-size:18px; font-weight:bold; text-align:right; color:#D32F2F; margin-bottom:12px;">
+            សរុប៖ <span id="modal-total-khr">0</span> ៛
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button type="button" style="padding:10px 14px; border:none; border-radius:7px;" onclick="closeModal('cart-modal')">ថែមទៀត</button>
+            <button type="button" id="btn-submit-order" style="padding:10px 18px; border:none; border-radius:7px; background:#D32F2F; color:#FFF; font-weight:bold;" onclick="submitOrder()">🚀 ផ្ញើការកុម្ម៉ង់ឥឡូវនេះ</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getFirestore, collection, addDoc, doc, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyAby45dc0xwpkq4gaZyTyRfexLANGeWxm4",
+        authDomain: "poscafee.firebaseapp.com",
+        projectId: "poscafee",
+        storageBucket: "poscafee.firebasestorage.app",
+        messagingSenderId: "427140441823",
+        appId: "1:427140441823:web:77ca94a5bd1453e0da2b6a"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const params = new URLSearchParams(window.location.search);
+    const branchId = params.get('qr_branch') || 'branch_wat_phnom';
+    const tableName = params.get('qr_table') || 'តុ G1 (ជាន់ក្រោម - ខាងក្នុង)';
+
+    document.getElementById('table-display').innerText = `🪑 ${tableName}`;
+
+    const defaultMenu = [
+        { id: 101, category: 'ភេសជ្ជៈក្តៅ / HOT COFFEE', name: 'តែបៃតងឡាតេក្តៅ / Hot Green Tea Latte', priceKHR: 4500, priceUSD: 1.10, image: '' },
+        { id: 102, category: 'ភេសជ្ជៈក្តៅ / HOT COFFEE', name: 'ឡាតេក្តៅ / Hot Latte', priceKHR: 4500, priceUSD: 1.10, image: '' },
+        { id: 103, category: 'ភេសជ្ជៈក្តៅ / HOT COFFEE', name: 'កាហ្វេខ្មៅក្តៅ / Hot Americano', priceKHR: 3500, priceUSD: 0.85, image: '' },
+        { id: 201, category: 'ភេសជ្ជៈត្រជាក់ / ICE COFFEE', name: 'កាហ្វេទឹកកក / Ice Americano', priceKHR: 3500, priceUSD: 0.85, image: '' },
+        { id: 202, category: 'ភេសជ្ជៈត្រជាក់ / ICE COFFEE', name: 'កាហ្វេដោះគោទឹកកក / Ice Cappuccino', priceKHR: 4500, priceUSD: 1.10, image: '' },
+        { id: 203, category: 'ភេសជ្ជៈត្រជាក់ / ICE COFFEE', name: 'កាហ្វេទឹកដោះគោស្រស់ / Ice Latte', priceKHR: 5000, priceUSD: 1.22, image: '' },
+        { id: 204, category: 'ភេសជ្ជៈត្រជាក់ / ICE COFFEE', name: 'តែបៃតងដោះគោស្រស់ / Ice Green Tea Latte', priceKHR: 5000, priceUSD: 1.22, image: '' },
+        { id: 301, category: 'សូដា & តែ / SODA And TEA', name: 'ផាសិនសូដា / Passion Soda', priceKHR: 5000, priceUSD: 1.22, image: '' },
+        { id: 601, category: 'នំពុម្ពខ្មែរ / Khmer Waffle', name: 'នំពុម្ពខ្មែរ រសជាតិដើម / Original Waffle', priceKHR: 1500, priceUSD: 0.37, image: '' }
+    ];
+
+    let menuItems = defaultMenu;
+    let cart = [];
+    let currentItem = null;
+    let chosenSugar = '100%';
+    let chosenRoast = 'ឆុងល្មម';
+
+    function startRealtimeMenuSync() {
+        renderMenu();
+        const menuDocRef = doc(db, 'romantic_settings', 'shared_menu');
+        onSnapshot(
+            menuDocRef,
+            (snap) => {
+                if (snap.exists() && Array.isArray(snap.data().items) && snap.data().items.length > 0) {
+                    menuItems = snap.data().items;
+                } else {
+                    menuItems = defaultMenu;
+                }
+                renderMenu();
+            },
+            (err) => {
+                console.warn('Realtime menu sync error:', err);
+                renderMenu();
+            }
+        );
+    }
+
+    function renderMenu() {
+        const box = document.getElementById('menu-container');
+        box.innerHTML = '';
+        const cats = [...new Set(menuItems.map(i => i.category))];
+        cats.forEach(cat => {
+            const items = menuItems.filter(i => i.category === cat);
+            let html = `<div class="cat-title">${cat}</div><div class="menu-grid">`;
+            items.forEach(it => {
+                const imgHtml = it.image
+                    ? `<img src="${it.image}" class="menu-img" alt="${it.name}">`
+                    : `<div class="menu-emoji">☕️</div>`;
+                html += `
+                    <div class="menu-card" onclick="window.openOpt('${it.id}')">
+                        ${imgHtml}
+                        <div class="item-name">${it.name}</div>
+                        <div class="item-price">${Number(it.priceKHR).toLocaleString()} ៛</div>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+            box.innerHTML += html;
+        });
+    }
+
+    window.openOpt = (id) => {
+        currentItem = menuItems.find(m => String(m.id) === String(id));
+        if (!currentItem) return;
+        document.getElementById('opt-item-name').innerText = `${currentItem.name} (${Number(currentItem.priceKHR).toLocaleString()} ៛)`;
+        document.getElementById('item-note').value = '';
+        const catStr = String(currentItem.category || '');
+        const isFood = catStr.includes('Waffle') || catStr.includes('Food');
+        const isCoffee = catStr.includes('COFFEE');
+        document.getElementById('sugar-section').style.display = isFood ? 'none' : 'block';
+        document.getElementById('roast-section').style.display = (!isFood && isCoffee) ? 'block' : 'none';
+        chosenSugar = '100%';
+        chosenRoast = 'ឆុងល្មម';
+        document.querySelectorAll('#sugar-buttons .opt-btn').forEach((b, i) => {
+            b.classList.toggle('selected', i === document.querySelectorAll('#sugar-buttons .opt-btn').length - 1);
+        });
+        document.querySelectorAll('#roast-section .opt-btn').forEach((b, i) => {
+            b.classList.toggle('selected', i === 1);
+        });
+        document.getElementById('option-modal').style.display = 'flex';
+    };
+
+    window.pickSugar = (btn, val) => {
+        document.querySelectorAll('#sugar-buttons .opt-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        chosenSugar = val;
+    };
+
+    window.pickRoast = (btn, val) => {
+        document.querySelectorAll('#roast-section .opt-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        chosenRoast = val;
+    };
+
+    window.addToCart = () => {
+        if (!currentItem) return;
+        const catStr = String(currentItem.category || '');
+        const isFood = catStr.includes('Waffle') || catStr.includes('Food');
+        const isCoffee = catStr.includes('COFFEE');
+        const optText = isFood
+            ? 'នំ / អាហារ'
+            : (isCoffee ? `ស្ករ ${chosenSugar} • ${chosenRoast}` : `ស្ករ ${chosenSugar}`);
+        const priceKHR = Number(currentItem.priceKHR) || 0;
+        const priceUSD = Number(currentItem.priceUSD || +(priceKHR / 4100).toFixed(2));
+        cart.push({
+            id: currentItem.id,
+            name: currentItem.name,
+            priceKHR: priceKHR,
+            priceUSD: priceUSD,
+            lineKHR: priceKHR,
+            lineUSD: priceUSD,
+            sugar: optText,
+            note: document.getElementById('item-note').value.trim(),
+            qty: 1
+        });
+        updateCartBar();
+        closeModal('option-modal');
+    };
+
+    function updateCartBar() {
+        const total = cart.reduce((s, x) => s + x.lineKHR, 0);
+        document.getElementById('cart-count').innerText = cart.length;
+        document.getElementById('cart-total-khr').innerText = total.toLocaleString();
+    }
+
+    window.openCartModal = () => {
+        if (cart.length === 0) return alert('សូមជ្រើសរើសមុខទំនិញជាមុនសិន!');
+        const list = document.getElementById('cart-list');
+        list.innerHTML = cart.map((c, idx) => `
+            <div class="cart-row">
+                <div><strong>1x ${c.name}</strong><br><small>${c.sugar} ${c.note ? '(' + c.note + ')' : ''}</small></div>
+                <div>
+                    <strong>${Number(c.lineKHR).toLocaleString()} ៛</strong>
+                    <button type="button" style="margin-left:6px; background:#C62828; color:#FFF; border:none; border-radius:5px; padding:3px 7px;" onclick="window.delCart(${idx})">លុប</button>
+                </div>
+            </div>
+        `).join('');
+        document.getElementById('modal-total-khr').innerText = cart.reduce((s, x) => s + x.lineKHR, 0).toLocaleString();
+        document.getElementById('cart-modal').style.display = 'flex';
+    };
+
+    window.delCart = (idx) => {
+        cart.splice(idx, 1);
+        updateCartBar();
+        if (cart.length === 0) closeModal('cart-modal');
+        else openCartModal();
+    };
+
+    window.closeModal = (id) => {
+        document.getElementById(id).style.display = 'none';
+    };
+
+    window.submitOrder = async () => {
+        if (cart.length === 0) return;
+        const btn = document.getElementById('btn-submit-order');
+        btn.disabled = true;
+        btn.innerText = '⏳ កំពុងផ្ញើ...';
+        const totalKHR = cart.reduce((s, x) => s + x.lineKHR, 0);
+        const orderObj = {
+            id: 'QR-' + Date.now() + '-' + Math.floor(Math.random() * 90 + 10),
+            branchId: branchId,
+            table: tableName,
+            items: cart,
+            note: document.getElementById('order-note').value.trim(),
+            totalKHR: totalKHR,
+            totalUSD: +(totalKHR / 4100).toFixed(2),
+            status: 'pending',
+            createdAt: new Date().toISOString(),
+            serverCreatedAt: serverTimestamp()
+        };
+
+        try {
+            await addDoc(collection(db, 'romantic_qr_orders'), orderObj);
+            alert('✅ បានផ្ញើការកុម្ម៉ង់ជោគជ័យ! សូមរង់ចាំបុគ្គលិករៀបចំជូន។');
+            cart = [];
+            updateCartBar();
+            closeModal('cart-modal');
+        } catch (err) {
+            alert('❌ មានបញ្ហា៖ ' + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerText = '🚀 ផ្ញើការកុម្ម៉ង់ឥឡូវនេះ';
+        }
+    };
+
+    startRealtimeMenuSync();
+</script>
+</body>
+</html>
