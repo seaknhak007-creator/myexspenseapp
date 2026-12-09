@@ -841,14 +841,14 @@
 
             <div class="form-group">
                 <label>ការរៀបរាប់ / កំណត់ចំណាំ (Note)៖</label>
-                <input type="text" id="description" placeholder="ឧទាហរណ៍ ថ្លៃម្ហូប, ប្រាក់ខែ, ឱ្យលុយប្រពន្ធ" list="descriptionSuggestions">
+                <input type="text" id="description" placeholder="ឧទាហរណ៍ ចាក់សាំងឡាន ១០ លីត្រ, ប្រាក់ខែ, ឱ្យលុយប្រពន្ធ" list="descriptionSuggestions">
                 <datalist id="descriptionSuggestions"></datalist>
             </div>
             <div class="form-group">
                 <div class="row-3">
                     <div>
                         <label>ទឹកប្រាក់ (ក្នុង ១ ថ្ងៃ)៖</label>
-                        <input type="number" id="dailyAmount" step="any" placeholder="100">
+                        <input type="number" id="dailyAmount" step="any" placeholder="38000">
                     </div>
                     <div>
                         <label>កំណត់កាលកំណត់៖</label>
@@ -886,7 +886,7 @@
                         <p><span id="totalIncomeKHR">0</span> ៛</p>
                     </div>
                     <div class="summary-card expense-box">
-                        <div>ចំណាយសរុប (ឱ្យប្រពន្ធ)</div>
+                        <div>ចំណាយសរុប</div>
                         <p>$<span id="totalExpenseUSD">0.00</span></p>
                         <p><span id="totalExpenseKHR">0</span> ៛</p>
                     </div>
@@ -896,7 +896,7 @@
                         <p><span id="totalWifeKHR">0</span> ៛</p>
                     </div>
                     <div class="summary-card balance-box">
-                        <div>នៅសល់លុយសុទ្ធ</div>
+                        <div>នៅសល់សរុប</div>
                         <p>$<span id="balanceUSD">0.00</span></p>
                         <p><span id="balanceKHR">0</span> ៛</p>
                     </div>
@@ -921,7 +921,7 @@
                 </div>
 
                 <div class="control-btns">
-                    <button class="secondary-btn tg-send-btn" onclick="manualSendDailyAndMonthlyTelegram()">📨 បាញ់របាយការណ៍ថ្ងៃនេះ & ខែនេះទៅ Telegram</button>
+                    <button class="secondary-btn tg-send-btn" onclick="manualSendDailyAndMonthlyTelegram()">📨 បាញ់របាយការណ៍សង្ខេបទៅ Telegram</button>
                     <button class="secondary-btn" id="toggleTableBtn" onclick="toggleTransactionTable()">បង្ហាញប្រវត្តិប្រតិបត្តិការ</button>
                     <button class="secondary-btn print-btn" onclick="saveFullDailyAndHistoryPdf()">📄 Save ជា PDF (របាយការណ៍ & ប្រវត្តិប្រចាំថ្ងៃ)</button>
                 </div>
@@ -1450,7 +1450,14 @@
     let currentInvoiceBase64 = '';
     let currentIdCardBase64 = '';
 
-    const todayStr = new Date().toISOString().substring(0, 10);
+    function getLocalDateStr(d = new Date()) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    const todayStr = getLocalDateStr();
     document.getElementById('date').value = todayStr;
     document.getElementById('tradeBuyDate').value = todayStr;
     document.getElementById('filterMonth').value = todayStr.substring(0, 7);
@@ -1488,7 +1495,7 @@
         else mainInput.value = buyerInput.value;
     }
 
-    /* ================= TELEGRAM NOTIFICATION, DAILY & MONTHLY AUTO SUMMARY ================= */
+    /* ================= CONCISE TELEGRAM SUMMARY FORMATTERS ================= */
     async function sendTelegramMessage(messageText) {
         const cfg = loadTelegramConfig();
         const token = (cfg.botToken || '').trim();
@@ -1512,7 +1519,7 @@
         return data;
     }
 
-    function getCombinedAdminAndWifeList() {
+    function getCombinedAdminAndWifeList(extraTx = null) {
         const map = new Map();
         (Array.isArray(transactions) ? transactions : []).forEach((t) => {
             if (t && t.id) map.set(t.id, t);
@@ -1520,110 +1527,69 @@
         (Array.isArray(wifeTransactions) ? wifeTransactions : []).forEach((t) => {
             if (t && t.id) map.set(t.id, t);
         });
+        if (extraTx) {
+            const key = extraTx.id || "__just_saved_tx__";
+            map.set(key, extraTx);
+        }
         return Array.from(map.values());
     }
 
     function summarizeTransactionsSubset(list) {
-        let adminIncUSD = 0, adminIncKHR = 0;
-        let adminExpUSD = 0, adminExpKHR = 0;
-        let adminWifeGiveUSD = 0, adminWifeGiveKHR = 0;
-
-        let wifeIncUSD = 0, wifeIncKHR = 0;
-        let wifeExpUSD = 0, wifeExpKHR = 0;
+        let incUSD = 0, incKHR = 0;
+        let expUSD = 0, expKHR = 0;
 
         (Array.isArray(list) ? list : []).forEach((t) => {
             const curr = t.currency || "USD";
             const amt = Number(t.amount) || 0;
-            const isWifeOwner = (t.ownerRole === "wife");
-
-            if (isWifeOwner) {
-                if (t.type === "income") {
-                    if (curr === "KHR") wifeIncKHR += amt;
-                    else wifeIncUSD += amt;
-                } else {
-                    if (curr === "KHR") wifeExpKHR += amt;
-                    else wifeExpUSD += amt;
-                }
+            if (t.type === "income") {
+                if (curr === "KHR") incKHR += amt;
+                else incUSD += amt;
             } else {
-                if (t.type === "income") {
-                    if (curr === "KHR") adminIncKHR += amt;
-                    else adminIncUSD += amt;
-                } else {
-                    if (curr === "KHR") adminExpKHR += amt;
-                    else adminExpUSD += amt;
-
-                    const isWifeGive = t.type === "wife" || (t.description && t.description.includes("ប្រពន្ធ"));
-                    if (isWifeGive) {
-                        if (curr === "KHR") adminWifeGiveKHR += amt;
-                        else adminWifeGiveUSD += amt;
-                    }
-                }
+                if (curr === "KHR") expKHR += amt;
+                else expUSD += amt;
             }
         });
 
-        const totalExpUSD = adminExpUSD + wifeExpUSD;
-        const totalExpKHR = adminExpKHR + wifeExpKHR;
-        const totalIncUSD = adminIncUSD + wifeIncUSD;
-        const totalIncKHR = adminIncKHR + wifeIncKHR;
-
         return {
-            adminIncUSD, adminIncKHR,
-            adminExpUSD, adminExpKHR,
-            adminWifeGiveUSD, adminWifeGiveKHR,
-            wifeIncUSD, wifeIncKHR,
-            wifeExpUSD, wifeExpKHR,
-            totalIncUSD, totalIncKHR,
-            totalExpUSD, totalExpKHR,
-            netUSD: totalIncUSD - totalExpUSD,
-            netKHR: totalIncKHR - totalExpKHR
+            incUSD, incKHR,
+            expUSD, expKHR,
+            netUSD: incUSD - expUSD,
+            netKHR: incKHR - expKHR
         };
+    }
+
+    function formatSingleCurrencyAmount(amt, curr) {
+        const num = Number(amt) || 0;
+        if (curr === "KHR") return `${num.toLocaleString("en-US")} ៛`;
+        return `$${num.toFixed(2)}`;
     }
 
     function formatBothCurrencies(usdVal, khrVal) {
         return `$${Number(usdVal || 0).toFixed(2)} | ${Number(khrVal || 0).toLocaleString("en-US")} ៛`;
     }
 
-    function buildDailySummaryTelegramText(targetDateStr) {
-        const dStr = targetDateStr || todayStr;
-        const all = getCombinedAdminAndWifeList().filter(t => t.date === dStr);
-        const s = summarizeTransactionsSubset(all);
+    function buildDailySummaryTelegramText(targetDateStr, extraTx = null) {
+        const dStr = targetDateStr || getLocalDateStr();
+        const dayList = getCombinedAdminAndWifeList(extraTx).filter(t => t && t.date === dStr);
+        const s = summarizeTransactionsSubset(dayList);
 
         return (
-            `📅 <b>បូកសរុបប្រចាំថ្ងៃ (${dStr}) — Admin + ប្រពន្ធ</b>\n` +
-            `━━━━━━━━━━━━━━━━━━━━\n` +
-            `👨‍💼 <b>ផ្នែក Admin ថ្ងៃនេះ៖</b>\n` +
-            `  • ចំណូល៖ <b>${formatBothCurrencies(s.adminIncUSD, s.adminIncKHR)}</b>\n` +
-            `  • ចំណាយ៖ <b>${formatBothCurrencies(s.adminExpUSD, s.adminExpKHR)}</b>\n` +
-            `  • ឱ្យលុយប្រពន្ធ៖ <b>${formatBothCurrencies(s.adminWifeGiveUSD, s.adminWifeGiveKHR)}</b>\n` +
-            `👩 <b>ផ្នែក ប្រពន្ធ ថ្ងៃនេះ៖</b>\n` +
-            `  • ចំណូលចូល (ប្តីឱ្យ/ប្រាក់ខែ)៖ <b>${formatBothCurrencies(s.wifeIncUSD, s.wifeIncKHR)}</b>\n` +
-            `  • ប្រពន្ធចំណាយអស់ថ្ងៃនេះ៖ <b>${formatBothCurrencies(s.wifeExpUSD, s.wifeExpKHR)}</b>\n` +
-            `━━━━━━━━━━━━━━━━━━━━\n` +
-            `💸 <b>ចំណាយសរុបថ្ងៃនេះ (Admin + ប្រពន្ធ)៖</b>\n` +
-            `<b>👉 ${formatBothCurrencies(s.totalExpUSD, s.totalExpKHR)}</b>\n` +
-            `💵 <b>ចំណូលសរុបថ្ងៃនេះ៖</b> <b>${formatBothCurrencies(s.totalIncUSD, s.totalIncKHR)}</b>`
+            `📅 <b>សង្ខេបថ្ងៃនេះ (${dStr})</b>\n` +
+            `• សរុបចំណាយថ្ងៃនេះ៖ <b>${formatBothCurrencies(s.expUSD, s.expKHR)}</b>\n` +
+            `• ចំណូលថ្ងៃនេះ៖ <b>${formatBothCurrencies(s.incUSD, s.incKHR)}</b>`
         );
     }
 
-    function buildMonthlySummaryTelegramText(targetMonthStr) {
-        const mStr = targetMonthStr || todayStr.substring(0, 7);
-        const all = getCombinedAdminAndWifeList().filter(t => t.date && t.date.startsWith(mStr));
-        const s = summarizeTransactionsSubset(all);
+    function buildMonthlySummaryTelegramText(targetMonthStr, extraTx = null) {
+        const mStr = targetMonthStr || getLocalDateStr().substring(0, 7);
+        const monthList = getCombinedAdminAndWifeList(extraTx).filter(t => t && t.date && t.date.startsWith(mStr));
+        const s = summarizeTransactionsSubset(monthList);
 
         return (
-            `🗓️ <b>របាយការណ៍សរុបប្រចាំខែ (${mStr}) — Admin + ប្រពន្ធ</b>\n` +
-            `━━━━━━━━━━━━━━━━━━━━\n` +
-            `👨‍💼 <b>Admin ខែ ${mStr}៖</b>\n` +
-            `  • ចំណូលសរុប៖ <b>${formatBothCurrencies(s.adminIncUSD, s.adminIncKHR)}</b>\n` +
-            `  • ចំណាយសរុប៖ <b>${formatBothCurrencies(s.adminExpUSD, s.adminExpKHR)}</b>\n` +
-            `  • ឱ្យលុយប្រពន្ធសរុប៖ <b>${formatBothCurrencies(s.adminWifeGiveUSD, s.adminWifeGiveKHR)}</b>\n` +
-            `👩 <b>ប្រពន្ធ ខែ ${mStr}៖</b>\n` +
-            `  • ចំណូលចូលសរុប៖ <b>${formatBothCurrencies(s.wifeIncUSD, s.wifeIncKHR)}</b>\n` +
-            `  • ចំណាយសរុបរបស់ប្រពន្ធ៖ <b>${formatBothCurrencies(s.wifeExpUSD, s.wifeExpKHR)}</b>\n` +
-            `━━━━━━━━━━━━━━━━━━━━\n` +
-            `💵 <b>ចំណូលសរុបក្នុងខែ៖</b> <b>${formatBothCurrencies(s.totalIncUSD, s.totalIncKHR)}</b>\n` +
-            `💸 <b>ចំណាយសរុបក្នុងខែ (ទាំង ២)៖</b> <b>${formatBothCurrencies(s.totalExpUSD, s.totalExpKHR)}</b>\n` +
-            `💰 <b>នៅសល់សុទ្ធក្នុងខែ៖</b> <b>${formatBothCurrencies(s.netUSD, s.netKHR)}</b>`
+            `🗓️ <b>សរុបក្នុងខែ (${mStr})</b>\n` +
+            `• ចំណូលសរុប៖ <b>${formatBothCurrencies(s.incUSD, s.incKHR)}</b>\n` +
+            `• ចំណាយសរុប៖ <b>${formatBothCurrencies(s.expUSD, s.expKHR)}</b>\n` +
+            `• នៅសល់សរុប៖ <b>${formatBothCurrencies(s.netUSD, s.netKHR)}</b>`
         );
     }
 
@@ -1635,11 +1601,10 @@
         const dayOfMonth = now.getDate();
         const monthKey = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
 
-        // ផ្ញើរបាយការណ៍ដាច់ខែអូតូនៅថ្ងៃទី ៣០ ឬថ្ងៃចុងក្រោយនៃខែ
         if (dayOfMonth === 30 || dayOfMonth === lastDayOfMonth) {
             const lastSentKey = localStorage.getItem(TG_MONTHLY_SENT_KEY);
             if (lastSentKey !== monthKey) {
-                const monthlyMsg = `⏰ <b>របាយការណ៍សរុបដាច់ខែស្វ័យប្រវត្តិ (ថ្ងៃទី ${dayOfMonth})!</b>\n\n` + buildMonthlySummaryTelegramText(monthKey);
+                const monthlyMsg = `⏰ <b>របាយការណ៍សរុបដាច់ខែ (ថ្ងៃទី ${dayOfMonth})</b>\n` + buildMonthlySummaryTelegramText(monthKey);
                 sendTelegramMessage(monthlyMsg)
                     .then(() => {
                         localStorage.setItem(TG_MONTHLY_SENT_KEY, monthKey);
@@ -1650,53 +1615,49 @@
     }
 
     function notifyTransactionToTelegram(txData, actorRole, isEdit = false) {
-        const actorLabel = actorRole === "wife" ? "👩 ប្រពន្ធ" : "👨‍💼 Admin";
-        const actionLabel = isEdit ? "កែប្រែប្រតិបត្តិការ" : "កត់បញ្ចូលថ្មី";
+        const actorName = actorRole === "wife" ? "ប្រពន្ធ" : "admin";
         const curr = txData.currency || "USD";
-        const amtNum = Number(txData.amount) || 0;
-        const amtFormatted = curr === "KHR"
-            ? `${amtNum.toLocaleString("en-US")} ៛`
-            : `$${amtNum.toFixed(2)}`;
-
-        let kindLabel = "";
-        if (txData.type === "income") {
-            kindLabel = txData.incomeCategory === "salary" ? "💼 ចំណូល (ប្រាក់ខែប្រពន្ធ)" : "💵 ចំណូល (+)";
-        } else if (txData.type === "wife") {
-            kindLabel = "💖 ឱ្យលុយប្រពន្ធ (-)";
-        } else {
-            const srcLabel = (actorRole === "wife")
-                ? (txData.expenseSource === "wife_salary" ? " [ទាញពីប្រាក់ខែ]" : " [ទាញពីលុយប្តីឱ្យ]")
-                : "";
-            kindLabel = `💸 ចំណាយ (-)${srcLabel}`;
-        }
-
-        const txDate = txData.date || todayStr;
+        const amtFormatted = formatSingleCurrencyAmount(txData.amount, curr);
+        const noteText = txData.description ? ` (${txData.description})` : "";
+        const txDate = txData.date || getLocalDateStr();
         const txMonth = txDate.substring(0, 7);
 
-        const singleMsg =
-            `<b>${actionLabel} — ${actorLabel}</b>\n` +
-            `📅 កាលបរិច្ឆេទ៖ <code>${txDate}</code>\n` +
-            `📌 ប្រភេទ៖ <b>${kindLabel}</b>\n` +
-            `💰 ទឹកប្រាក់៖ <b>${amtFormatted}</b>\n` +
-            `📝 កំណត់ចំណាំ៖ ${txData.description || "-"}`;
+        let headline = "";
+        if (txData.type === "income") {
+            headline = `ថ្ងៃនេះ៖ <b>${actorName}</b> ចូល <b>${amtFormatted}</b>${noteText}`;
+        } else if (txData.type === "wife") {
+            headline = `ថ្ងៃនេះ៖ <b>${actorName}</b> ឱ្យលុយប្រពន្ធ <b>${amtFormatted}</b>${noteText}`;
+        } else {
+            headline = `ថ្ងៃនេះ៖ <b>${actorName}</b> ចំណាយ <b>${amtFormatted}</b>${noteText}`;
+        }
 
-        const dailySummaryMsg = buildDailySummaryTelegramText(txDate);
-        const monthlySummaryMsg = buildMonthlySummaryTelegramText(txMonth);
+        const editTag = isEdit ? " <i>[កែប្រែ]</i>" : "";
+        const dayTotals = summarizeTransactionsSubset(
+            getCombinedAdminAndWifeList(txData).filter(t => t && t.date === txDate)
+        );
+        const monthTotals = summarizeTransactionsSubset(
+            getCombinedAdminAndWifeList(txData).filter(t => t && t.date && t.date.startsWith(txMonth))
+        );
 
-        const fullBundleMsg = `${singleMsg}\n\n${dailySummaryMsg}\n\n${monthlySummaryMsg}`;
+        const msg =
+            `${headline}${editTag}\n` +
+            `សរុបចំណាយថ្ងៃនេះ៖ <b>${formatBothCurrencies(dayTotals.expUSD, dayTotals.expKHR)}</b>\n` +
+            `សរុបចំណាយក្នុងខែនេះ៖ <b>${formatBothCurrencies(monthTotals.expUSD, monthTotals.expKHR)}</b>\n` +
+            `នៅសល់សរុបក្នុងខែនេះ៖ <b>${formatBothCurrencies(monthTotals.netUSD, monthTotals.netKHR)}</b>`;
 
-        sendTelegramMessage(fullBundleMsg)
+        sendTelegramMessage(msg)
             .catch((err) => console.warn("Telegram notify skipped:", err.message));
     }
 
     async function manualSendDailyAndMonthlyTelegram() {
-        const selectedMonth = document.getElementById('filterMonth')?.value || todayStr.substring(0, 7);
-        const targetDay = (todayStr.startsWith(selectedMonth)) ? todayStr : `${selectedMonth}-01`;
+        const currentToday = getLocalDateStr();
+        const selectedMonth = document.getElementById('filterMonth')?.value || currentToday.substring(0, 7);
+        const targetDay = (currentToday.startsWith(selectedMonth)) ? currentToday : `${selectedMonth}-01`;
         const msg = `${buildDailySummaryTelegramText(targetDay)}\n\n${buildMonthlySummaryTelegramText(selectedMonth)}`;
 
         try {
             await sendTelegramMessage(msg);
-            alert("✅ បានបាញ់របាយការណ៍ប្រចាំថ្ងៃ និងប្រចាំខែ (Admin + ប្រពន្ធ) ចូល Telegram រួចរាល់!");
+            alert("✅ បានបាញ់របាយការណ៍សង្ខេបទៅ Telegram រួចរាល់!");
         } catch (err) {
             alert("❌ មិនអាចបាញ់ទៅ Telegram បានទេ៖ " + (err.message || "សូមពិនិត្យ Telegram Setting"));
         }
@@ -1755,9 +1716,9 @@
         const alerts = [];
         if (justSpentTx && justSpentTx.type === "expense" && (justSpentTx.expenseSource || "husband_money") === "husband_money") {
             if (justSpentTx.currency === "KHR" && bal.husbandRemKHR <= WIFE_LOW_ALLOWANCE_THRESHOLD_KHR) {
-                alerts.push(`លុយដែលប្តីបាញ់ឱ្យប្រពន្ធជិតអស់ហើយ នៅសល់តែ <b>${bal.husbandRemKHR.toLocaleString("en-US")} ៛</b> ទេ! សូមបាញ់បន្តឱ្យប្រពន្ធដើម្បីទុកទិញរបស់របរ។`);
+                alerts.push(`លុយដែលប្តីបាញ់ឱ្យប្រពន្ធជិតអស់ហើយ នៅសល់តែ <b>${bal.husbandRemKHR.toLocaleString("en-US")} ៛</b> ទេ! សូមបាញ់បន្តឱ្យប្រពន្ធ។`);
             } else if (justSpentTx.currency === "USD" && bal.husbandRemUSD <= WIFE_LOW_ALLOWANCE_THRESHOLD_USD) {
-                alerts.push(`លុយដែលប្តីបាញ់ឱ្យប្រពន្ធជិតអស់ហើយ នៅសល់តែ <b>$${bal.husbandRemUSD.toFixed(2)}</b> ទេ! សូមបាញ់បន្តឱ្យប្រពន្ធដើម្បីទុកទិញរបស់របរ។`);
+                alerts.push(`លុយដែលប្តីបាញ់ឱ្យប្រពន្ធជិតអស់ហើយ នៅសល់តែ <b>$${bal.husbandRemUSD.toFixed(2)}</b> ទេ! សូមបាញ់បន្តឱ្យប្រពន្ធ។`);
             }
         }
 
@@ -1766,7 +1727,7 @@
                 const parts = [];
                 if (isLowKHR) parts.push(`${bal.husbandRemKHR.toLocaleString("en-US")} ៛`);
                 if (isLowUSD) parts.push(`$${bal.husbandRemUSD.toFixed(2)}`);
-                banner.innerHTML = `⚠️ <b>ALERT លុយប្រពន្ធជិតអស់!</b> លុយដែលប្តីឱ្យប្រពន្ធនៅសល់តែ <b>${parts.join(" / ")}</b> ទេ — សូមបាញ់បន្តឱ្យប្រពន្ធដើម្បីទុកទិញរបស់របរ។`;
+                banner.innerHTML = `⚠️ <b>ALERT លុយប្រពន្ធជិតអស់!</b> នៅសល់តែ <b>${parts.join(" / ")}</b> ទេ — សូមបាញ់បន្តឱ្យប្រពន្ធ។`;
                 banner.style.display = "block";
             } else {
                 banner.style.display = "none";
@@ -1774,7 +1735,7 @@
         }
 
         if (alerts.length > 0) {
-            const tgAlert = `🚨 <b>ALERT លុយប្រពន្ធជិតអស់!</b>\n` + alerts.join("\n");
+            const tgAlert = `🚨 <b>លុយប្រពន្ធជិតអស់!</b>\n` + alerts.join("\n");
             sendTelegramMessage(tgAlert).catch((err) => console.warn("Telegram alert skipped:", err.message));
             alert(alerts.join("\n").replace(/<\/?b>/g, ""));
         }
@@ -1970,7 +1931,7 @@
                 `ចំណូលសរុប: $${document.getElementById('totalIncomeUSD').innerText} | ${document.getElementById('totalIncomeKHR').innerText} ៛`,
                 `ចំណាយសរុប: $${document.getElementById('totalExpenseUSD').innerText} | ${document.getElementById('totalExpenseKHR').innerText} ៛`,
                 `ឱ្យលុយប្រពន្ធ: $${document.getElementById('totalWifeUSD').innerText} | ${document.getElementById('totalWifeKHR').innerText} ៛`,
-                `នៅសល់លុយសុទ្ធ: $${document.getElementById('balanceUSD').innerText} | ${document.getElementById('balanceKHR').innerText} ៛`
+                `នៅសល់សរុប: $${document.getElementById('balanceUSD').innerText} | ${document.getElementById('balanceKHR').innerText} ៛`
             );
         }
 
@@ -2402,7 +2363,7 @@
         editingWifeEmail = null;
         document.getElementById('dailyEditingBanner').style.display = 'none';
         document.getElementById('dailySaveBtn').innerText = 'រក្សាទុកប្រតិបត្តិការ';
-        document.getElementById('date').value = todayStr;
+        document.getElementById('date').value = getLocalDateStr();
         populateTypeSelectForRole(currentRole, currentRole === "wife" ? "expense" : "income");
         document.getElementById('currency').value = 'USD';
         document.getElementById('description').value = '';
@@ -2419,7 +2380,7 @@
             ? db.collection('transactions').where('ownerRole', '==', 'wife')
             : db.collection('transactions').where('userId', '==', user.uid);
 
-        queryRef.get().then((snapshot) => {
+        return queryRef.get().then((snapshot) => {
             transactions = [];
             snapshot.forEach((doc) => {
                 const data = doc.data();
@@ -2444,7 +2405,7 @@
     }
 
     function loadWifeTransactionsForAdmin(justSavedTx = null, wasEditingNotify = false) {
-        if (currentRole !== "admin") return;
+        if (currentRole !== "admin") return Promise.resolve();
 
         return db.collection('transactions')
             .where('ownerRole', '==', 'wife')
@@ -2542,7 +2503,7 @@
         editingWifeUserId = item.userId || auth.currentUser?.uid || null;
         editingWifeEmail = item.wifeEmail || WIFE_EMAIL;
 
-        document.getElementById('date').value = item.date || todayStr;
+        document.getElementById('date').value = item.date || getLocalDateStr();
         populateTypeSelectForRole("wife", item.type === 'income' ? (item.incomeCategory === 'salary' ? 'income_salary' : 'income_husband') : 'expense');
         if (item.type === 'expense') {
             document.getElementById('wifeExpenseSource').value = item.expenseSource || 'husband_money';
@@ -2635,9 +2596,9 @@
                 if (currentRole === "admin") {
                     await loadWifeTransactionsForAdmin();
                 }
-                loadTransactionsFromFirestore(targetOwner === "wife" ? itemData : null, targetOwner, wasEditing);
-                if (currentRole === "admin" && !wasEditing) {
-                    notifyTransactionToTelegram(itemData, targetOwner, wasEditing);
+                await loadTransactionsFromFirestore(targetOwner === "wife" ? itemData : null, targetOwner, wasEditing);
+                if (currentRole === "admin") {
+                    notifyTransactionToTelegram({ id: docId, ...itemData }, targetOwner, wasEditing);
                     checkAndSendAutoEndOfMonthReport();
                 }
             }).catch(err => console.error('Firebase update error:', err));
@@ -2647,9 +2608,9 @@
                     await syncWifeAllowanceToWifeAccount(docRef.id, itemData);
                     await loadWifeTransactionsForAdmin();
                 }
-                loadTransactionsFromFirestore(targetOwner === "wife" ? itemData : null, targetOwner, false);
+                await loadTransactionsFromFirestore(targetOwner === "wife" ? itemData : null, targetOwner, false);
                 if (currentRole === "admin") {
-                    notifyTransactionToTelegram(itemData, targetOwner, false);
+                    notifyTransactionToTelegram({ id: docRef.id, ...itemData }, targetOwner, false);
                     checkAndSendAutoEndOfMonthReport();
                 }
             }).catch(err => console.error('Firebase error:', err));
@@ -3372,7 +3333,7 @@
         const user = auth.currentUser;
         if (!user) return;
 
-        const date = document.getElementById('modalRepairDate').value || todayStr;
+        const date = document.getElementById('modalRepairDate').value || getLocalDateStr();
         const title = document.getElementById('modalRepairTitle').value.trim();
         const cost = parseFloat(document.getElementById('modalRepairCost').value);
         const note = document.getElementById('modalRepairNote').value.trim();
@@ -3387,7 +3348,7 @@
         const existingLogs = Array.isArray(car.repairLogs) ? [...car.repairLogs] : [];
         if (existingLogs.length === 0 && (Number(car.repairCost) || 0) > 0) {
             existingLogs.push({
-                date: car.buyDate || car.date || todayStr,
+                date: car.buyDate || car.date || getLocalDateStr(),
                 title: 'ជួសជុលដើម',
                 cost: Number(car.repairCost),
                 note: car.note || ''
@@ -3520,7 +3481,7 @@
 
     function loadTradesFromFirestore() {
         const user = auth.currentUser;
-        if (!user || currentRole !== "admin") return;
+        if (!user || currentRole !== "admin") return Promise.resolve();
 
         return db.collection('trades').where('userId', '==', user.uid).get().then((snapshot) => {
             trades = [];
@@ -3541,7 +3502,7 @@
         const autoDocId = `trade_${tradeId}`;
         const category = tradeData.category || 'car';
         const curr = tradeData.currency || 'USD';
-        const reportDate = tradeData.sellDate || tradeData.buyDate || tradeData.date || todayStr;
+        const reportDate = tradeData.sellDate || tradeData.buyDate || tradeData.date || getLocalDateStr();
         const profitOnly = getTradeProfitOnly(tradeData);
 
         if (profitOnly === null || profitOnly <= 0) {
@@ -3645,7 +3606,7 @@
             category,
             date: buyDate,
             buyDate,
-            sellDate: hasSentOrSold ? (sellDate || todayStr) : '',
+            sellDate: hasSentOrSold ? (sellDate || getLocalDateStr()) : '',
             currency,
             itemName,
             carPlate,
@@ -3839,7 +3800,7 @@
                     <div class="row-3">
                         <div class="form-group" style="margin-bottom:8px;">
                             <label>ថ្ងៃជួសជុល៖</label>
-                            <input type="date" id="modalRepairDate" value="${todayStr}">
+                            <input type="date" id="modalRepairDate" value="${getLocalDateStr()}">
                         </div>
                         <div class="form-group" style="margin-bottom:8px;">
                             <label>មុខជួសជុល៖</label>
@@ -4086,8 +4047,8 @@
         if (savedSelect) savedSelect.value = id;
         if (openBtn) openBtn.style.display = 'inline-block';
 
-        document.getElementById('tradeBuyDate').value = item.buyDate || item.date || todayStr;
-        document.getElementById('tradeSellDate').value = item.sellDate || todayStr;
+        document.getElementById('tradeBuyDate').value = item.buyDate || item.date || getLocalDateStr();
+        document.getElementById('tradeSellDate').value = item.sellDate || getLocalDateStr();
         document.getElementById('tradeCurrency').value = item.currency || 'USD';
         document.getElementById('tradeItemName').value = item.itemName;
         document.getElementById('carPlateNumber').value = item.carPlate || '';
